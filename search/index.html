@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Counter-Terrorism Legislation — Search Demo</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --fg:#e6e8ec; --dim:#98a0ae; --accent:#6ea8fe; --ct:#ff8a65; --ok:#7ddc94; --hit:rgba(255,196,0,.28);
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f6f7f9; --panel:#fff; --panel2:#f0f2f5; --line:#dde1e8;
+           --fg:#1a1d23; --dim:#5d6673; --accent:#1c62d6; --ct:#c1440e; --ok:#1d7a3d; --hit:rgba(255,196,0,.45); }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  .wrap{max-width:1240px;margin:0 auto;padding:24px 18px 64px}
+  h1{font-size:21px;margin:0 0 6px;letter-spacing:-.01em}
+  h2{font-size:15px;margin:0 0 4px}
+  .sub{color:var(--dim);margin:0 0 16px;max-width:90ch}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+  .grid{display:grid;grid-template-columns:minmax(300px,400px) 1fr;gap:16px;align-items:start}
+  @media (max-width:860px){ .grid{grid-template-columns:1fr} }
+  input[type=search]{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);
+       background:var(--panel2);color:var(--fg);font:inherit;font-size:15px}
+  .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:var(--dim)}
+  .row b{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;margin-right:4px}
+  button{background:var(--panel2);color:var(--dim);border:1px solid var(--line);
+         border-radius:7px;padding:5px 10px;font:inherit;font-size:12.5px;cursor:pointer}
+  button:hover{color:var(--fg)}
+  button[aria-pressed="true"]{border-color:var(--accent);color:var(--fg);background:var(--panel)}
+  .flag{display:inline-block;font-size:10.5px;letter-spacing:.06em;padding:1px 6px;
+        border:1px solid var(--line);border-radius:4px;color:var(--dim);margin-right:6px;vertical-align:1px}
+  .res{max-height:calc(100vh - 230px);min-height:320px;overflow:auto}
+  .item{padding:9px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:6px}
+  .item:hover,.item.on{background:var(--panel2)}
+  .item .t{font-size:13.5px}
+  .meta{color:var(--dim);font-size:12px}
+  .tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:9px;margin-left:4px;
+       border:1px solid var(--line);color:var(--dim)}
+  .tag.ct{border-color:var(--ct);color:var(--ct)}
+  .tabs{display:flex;gap:6px;margin:12px 0}
+  .stats{display:flex;flex-wrap:wrap;gap:16px;margin:10px 0}
+  .stat b{display:block;font-size:17px}
+  .stat span{color:var(--dim);font-size:11.5px}
+  .prov{border-left:3px solid var(--line);padding:6px 10px;margin:8px 0;background:var(--panel2);border-radius:0 6px 6px 0}
+  .prov .meta{margin-bottom:3px}
+  .prov pre{white-space:pre-wrap;font:13px/1.55 Georgia,"Times New Roman",serif;margin:0;color:var(--fg)}
+  mark{background:var(--hit);color:inherit;border-radius:2px}
+  .chart{width:100%;overflow-x:auto}
+  svg{display:block;width:100%;height:auto;min-width:640px}
+  .lg{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px;font-size:12px;color:var(--dim)}
+  .lg span{display:flex;align-items:center;gap:5px}
+  .lg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .note{color:var(--dim);font-size:12.5px;margin-top:8px;max-width:90ch}
+  .sec h3{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:18px 0 6px}
+  .empty{color:var(--dim);padding:18px 4px}
+  a{color:var(--accent)}
+  details{margin-top:14px;color:var(--dim);font-size:12.5px}
+  details ul{padding-left:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Counter-terrorism legislation: search demo</h1>
+<p class="sub">
+  A small, static slice of a doctoral corpus of legislation from <b>Ukraine, Hungary, Bulgaria and
+  Georgia</b>. Search titles and provisions in the original languages, open a law to read the
+  provisions that matched, and see its citations and amendments on a timeline.
+  <span id="slice"></span>
+</p>
+
+<div class="grid">
+  <div class="panel">
+    <input type="search" id="q" placeholder="e.g. тероризм, terrorizmus, тероризъм, ტერორიზმ, 638-15" autocomplete="off">
+    <div class="row"><b>Search in</b>
+      <button data-scope="title" aria-pressed="false">Titles</button>
+      <button data-scope="text" aria-pressed="true">Titles + provisions</button></div>
+    <div class="row"><b>Country</b><span id="juris"></span></div>
+    <div class="row"><b>Ukraine</b>
+      <button id="ctonly" aria-pressed="false" title="Only laws flagged by at least one of the study's counterterrorism definitions">CT-flagged only</button></div>
+    <div class="row" id="count"></div>
+    <div class="res" id="results"><div class="empty">Loading…</div></div>
+  </div>
+  <div class="panel" id="law"><div class="empty">Search, then pick a law. Or start with a core law:
+    <div id="cores" class="row" style="margin-top:10px"></div></div></div>
+</div>
+
+<details>
+  <summary>What is in this demo, and what is not</summary>
+  <ul>
+    <li><b>Laws:</b> Ukrainian laws flagged by any of the study's six counterterrorism definitions; for
+      all four countries, laws whose title or provisions mention terrorism or extremism; and each
+      country's core counterterrorism law.</li>
+    <li><b>Text:</b> for the four core laws, the full text. For every other law, only the passages
+      around each mention of terrorism or extremism (up to <span id="maxsec"></span> characters per
+      provision). A search for another word finds it only in titles and in those passages. The full corpus is too large for a
+      static page; each law links to its official source.</li>
+    <li><b>Search:</b> every word must match. Words lose their last two letters before matching, so
+      inflected forms are found (тероризм finds тероризму, тероризмом). Terms with digits match
+      exactly, which finds identifiers such as 638-15.</li>
+    <li><b>Citations:</b> each law shows its ten most-cited neighbours in each direction and up to 25
+      amending or amended acts. The "Still relied on" strip has no comparison band here.</li>
+    <li><b>Hungarian titles</b> are citation numbers in the national database, so the title from the
+      official gazette is added where the act was published there.</li>
+  </ul>
+</details>
+</div>
+
+<script>
+const BKCOL = {hinge:'var(--ct)', source:'var(--ok)', sink:'var(--accent)', peripheral:'var(--dim)'};
+
+// Node-size variables, carried over from the full dashboard. Scale is chosen PER
+// VARIABLE: degree and section counts are heavy-tailed and need log, while the CT
+// score is a bounded cosine with no tail -- log-scaling it squashed 0.40 and 0.70
+// into the same radius and the picture said nothing.
+const NETVARS = {
+  indeg:  {label:'Cited by', get:n=>n.indeg||0, scale:'log',
+           note:'How entrenched a document is corpus-wide. Note this largely re-renders '
+               +'"is this a code" — the Constitution and the Civil and Tax Codes dominate almost '
+               +'every counter-terrorism neighbourhood, which is true but not news.'},
+  ct:     {label:'CT score', get:n=>n.ct_score||0, scale:'lin',
+           note:'Semantic counter-terrorism relevance. Closest to the research question. Absent '
+               +'on unscored documents, which draw at minimum size.'},
+  outdeg: {label:'Cites', get:n=>n.outdeg||0, scale:'log',
+           note:'How much a document draws on others. High out-degree with low in-degree is a '
+               +'Bommarito & Katz source — typically an amending act.'},
+  secs:   {label:'Sections', get:n=>n.n_sections||0, scale:'log',
+           note:'Raw instrument size. Useful as a control: a node big here AND big under '
+               +'"cited by" may owe its apparent authority to length.'}
+};
+let DATA = [], CUR = 0, NETVAR = 'indeg';
+let NETLAYOUT = 'time', NETCOLOR = 'origin';
+const ORIGIN = {
+  baseline:            {col:'#d9822b', label:'Baseline counterterrorism law (in force 21 Feb 2005)'},
+  pre_baseline:        {col:'#8a6a45', label:'Other law from before the 2005 baseline'},
+  european_instrument: {col:'#2f6fe0', label:'EU or Council of Europe instrument'},
+  eu_oriented:         {col:'#3fb6d9', label:'EU-oriented national act'},
+  international:       {col:'#9b7ae0', label:'Other international treaty'},
+  post_baseline:       {col:'#8e97a6', label:'Other law after 2005'},
+  national:            {col:'#8e97a6', label:'National law'},
+  undated:             {col:'none',    label:'No enactment date'}
+};
+function setNetLayout(v){ NETLAYOUT = v; render(); }
+function setNetColor(v){ NETCOLOR = v; render(); }
+const yearFrac = s => { if (!s) return null; const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  return m ? +m[1] + ((+m[2]-1)*30.4 + (+m[3]-1)) / 365 : null; };
+
+// Laws the centre relies on (it cites or amends them) sit ABOVE the centre line,
+// laws that rely on it (cite or amend it) sit BELOW. x is fixed by date; y is
+// found greedily so circles never overlap.
+function timeLayout(N, W, H, rad){
+  // Laws older than 1990 go into one 'earlier' column: a single 1950s treaty
+  // would otherwise squeeze 1991-2026, where all the comparison happens.
+  const CUT = 1990;
+  const ys = N.map(n => yearFrac(n.date));
+  const dated = ys.filter(v => v != null && v >= CUT);
+  const undated = ys.some(v => v == null), older = ys.some(v => v != null && v < CUT);
+  let y0 = Math.floor(Math.min(...dated, 2005)) - 1, y1 = Math.max(2027, Math.ceil(Math.max(...dated, 2005)) + 1);
+  const L = 46 + (undated ? 40 : 0) + (older ? 44 : 0), R = W - 24;
+  const X = v => L + (v - y0) / (y1 - y0) * (R - L);
+  const colX = {undated: 40, older: undated ? 86 : 46};
+  const mid = H / 2, placed = [];
+  const P = N.map(() => ({x:0, y:mid}));
+  const order = N.map((n,i) => i).sort((a,b) => (ys[a] ?? -1) - (ys[b] ?? -1));
+  order.forEach(i => {
+    const n = N[i], r = rad(n);
+    const x = ys[i] == null ? colX.undated : ys[i] < CUT ? colX.older : X(ys[i]);
+    if (i === 0){ P[0] = {x, y:mid}; placed.push({x, y:mid, r}); return; }
+    const up = n.dir === 'out' || n.dir === 'amends';
+    const lo = up ? 30 : mid + 34, hi = up ? mid - 34 : H - 40;
+    const start = up ? mid - 58 : mid + 58;
+    let best = null;
+    for (let k = 0; k < 200 && best == null; k++){
+      const y = start + (k % 2 ? 1 : -1) * Math.ceil(k/2) * 6;   // start, -6, +6, -12, ...
+      if (y < lo || y > hi) continue;
+      if (placed.every(p => Math.hypot(p.x - x, p.y - y) >= p.r + r + 6)) best = y;
+    }
+    if (best == null) best = up ? lo : hi;
+    P[i] = {x, y:best}; placed.push({x, y:best, r});
+  });
+  return {P, X, y0, y1, undated, older, colX, CUT, L, R};
+}
+
+function drawRelied(c, g, TL, W){
+  const box = $('#relied'); if (!box) return;
+  const r = g.relied || {};
+  const ys0 = Object.keys(r.own||{}).map(Number), cy = c.date ? +c.date.slice(0,4) : null;
+  if (!ys0.length && !Object.keys(r.band||{}).length){
+    box.innerHTML = '<div class="note" style="padding:8px 14px">No dated citing acts.</div>'; return; }
+  const H = 150, top = 16, bot = H - 22;
+  let X, lo, hi, L, R;
+  if (TL){ X = TL.X; lo = Math.max(TL.y0, cy ?? TL.y0); hi = TL.y1 - 1; L = TL.L; R = TL.R; }
+  else { lo = cy ?? Math.min(...ys0); hi = 2026; L = 46; R = W - 24;
+         X = v => L + (v - lo) / (hi + 1 - lo) * (R - L); }
+  const years = []; for (let y = lo; y <= Math.min(hi, 2026); y++) years.push(y);
+  const own = y => (r.own||{})[y] || 0, bd = y => (r.band||{})[y] || {p10:0, med:0, p90:0};
+  const mx = Math.max(1, ...years.map(own), ...years.map(y => bd(y).p90));
+  const Y = v => bot - (v / mx) * (bot - top);
+  const bw = Math.max(2, X(lo + 1) - X(lo) - 2);
+  let s = '';
+  (g.windows||[]).forEach(w => {
+    const a = TL ? TL.X(yearFrac(w.from)) : X(+w.from.slice(0,4)), b = TL ? TL.X(Math.min(yearFrac(w.to), TL.y1)) : X(+w.to.slice(0,4) + 1);
+    s += `<rect x="${a.toFixed(1)}" y="${top}" width="${Math.max(1,b-a).toFixed(1)}" height="${bot-top}"
+      fill="${w.kind==='eu'?'var(--accent)':'var(--ct)'}" opacity=".06"><title>${esc(w.label)}</title></rect>`;
+  });
+  if (r.n_comparison){
+    const up = years.map(y => `${(X(y)+bw/2+1).toFixed(1)},${Y(bd(y).p90).toFixed(1)}`);
+    const dn = years.slice().reverse().map(y => `${(X(y)+bw/2+1).toFixed(1)},${Y(bd(y).p10).toFixed(1)}`);
+    s += `<polygon points="${up.concat(dn).join(' ')}" fill="var(--dim)" opacity=".18"/>`;
+  }
+  years.forEach(y => { const v = own(y); if (!v) return;
+    s += `<rect x="${(X(y)+1).toFixed(1)}" y="${Y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${(bot-Y(v)).toFixed(1)}"
+      rx="1.5" fill="${(ORIGIN[c.origin]||ORIGIN.national).col==='none'?'var(--accent)':(ORIGIN[c.origin]||ORIGIN.national).col}">
+      <title>${y}: ${v} citing act${v===1?'':'s'} · comparison median ${bd(y).med.toFixed(1)}, 10th–90th ${
+        bd(y).p10.toFixed(1)}–${bd(y).p90.toFixed(1)}</title></rect>`; });
+  if (r.n_comparison)
+    s += `<polyline points="${years.map(y => `${(X(y)+bw/2+1).toFixed(1)},${Y(bd(y).med).toFixed(1)}`).join(' ')}"
+      fill="none" stroke="var(--dim)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+  const step = years.length > 30 ? 10 : 5;
+  years.filter(y => y % step === 0).forEach(y =>
+    s += `<text x="${(X(y)+bw/2).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="9" fill="var(--dim)">${y}</text>`);
+  s += `<line x1="${L}" y1="${bot}" x2="${R}" y2="${bot}" stroke="var(--line)"/>
+    <text x="${L}" y="11" font-size="10" fill="var(--dim)">max ${mx.toFixed(0)} citing acts / year</text>`;
+  const tot = ys0.reduce((a,y) => a + r.own[y], 0);
+  box.innerHTML = `<div class="sec" style="padding-top:4px"><h3>Still relied on</h3>
+    <div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img">${s}</svg></div>
+    <div class="note">Bars: acts citing this law, by the year the citing act was enacted (${tot.toLocaleString()} in all).
+      ${r.n_comparison ? `Grey band: 10th–90th percentile, dashed line: median, of ${r.n_comparison} laws of the same type,
+      enacted within two years and closest in total citations (a simplified match: no subject or provision level).` :
+      'No comparison band in this demo: it needs the whole database.'}
+      Citing acts dated before this law are left out: in consolidated text an old act's current wording can cite a newer law.
+      Hover a bar for the figures.</div></div>`;
+}
+
+
+const esc = s => String(s??'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $ = s => document.querySelector(s);
+
+function setNetVar(v){ NETVAR = v; render(); }
+function render(){ if (CURLAW && LAWTAB === 'net') drawGraph(graphFor(CURLAW)); }
+function drawGraph(g){
+  const N = g.nodes, idx = {}; N.forEach((n,i) => idx[n.id] = i);
+  const d = g;
+  const E = (g.edges||[]).filter(e => idx[e.a]!=null && idx[e.b]!=null)
+                         .map(e => ({s:idx[e.a], t:idx[e.b], n:e.n, kind:e.kind}));
+  const W = 800, H = NETLAYOUT==='time' ? 560 : 520;
+  let TL = null;
+
+  // Deterministic seeding: golden angle, no RNG, so the same law always draws
+  // the same picture.
+  const P = N.map((n,i) => {
+    const a = i * 2.39996;
+    const r = i === 0 ? 0 : 90 + 130 * Math.sqrt(i / N.length);
+    return {x: W/2 + r*Math.cos(a), y: H/2 + r*Math.sin(a)};
+  });
+  // Tuned against a DENSE neighbourhood: attraction otherwise overwhelms a
+  // textbook repulsion constant and the graph collapses into a blob.
+  const RAD0 = N.map(() => 22);
+  const FORCE_IT = NETLAYOUT === 'time' ? 0 : 420;
+  for (let it=0; it<FORCE_IT; it++){
+    const k = 1 - it/420;
+    for (let i=0;i<N.length;i++) for (let jx=i+1;jx<N.length;jx++){
+      let dx=P[jx].x-P[i].x, dy=P[jx].y-P[i].y, l=Math.hypot(dx,dy)||.01;
+      const f = Math.min(14, 11000/(l*l));
+      dx/=l; dy/=l;
+      if (i){ P[i].x-=dx*f*k; P[i].y-=dy*f*k; }
+      P[jx].x+=dx*f*k; P[jx].y+=dy*f*k;
+    }
+    E.forEach(e => {
+      let dx=P[e.t].x-P[e.s].x, dy=P[e.t].y-P[e.s].y, l=Math.hypot(dx,dy)||.01;
+      const f=(l-165)*0.006*k; dx/=l; dy/=l;
+      if (e.s){ P[e.s].x+=dx*f; P[e.s].y+=dy*f; }
+      if (e.t){ P[e.t].x-=dx*f; P[e.t].y-=dy*f; }
+    });
+    for (let i=1;i<N.length;i++){
+      P[i].x += (W/2-P[i].x)*0.0015*k; P[i].y += (H/2-P[i].y)*0.0015*k;
+      P[i].x = Math.max(46, Math.min(W-46, P[i].x));
+      P[i].y = Math.max(34, Math.min(H-34, P[i].y));
+    }
+  }
+  P[0] = {x:W/2, y:H/2};
+  for (let pass=0; pass<(FORCE_IT?60:0); pass++){          // hard de-overlap, guarantees no collision
+    for (let i=0;i<N.length;i++) for (let jx=i+1;jx<N.length;jx++){
+      const need = RAD0[i]+RAD0[jx]+16;
+      let dx=P[jx].x-P[i].x, dy=P[jx].y-P[i].y, l=Math.hypot(dx,dy)||.01;
+      if (l >= need) continue;
+      const push=(need-l)/2; dx/=l; dy/=l;
+      if (i){ P[i].x-=dx*push; P[i].y-=dy*push; }
+      P[jx].x+=dx*push; P[jx].y+=dy*push;
+      P[jx].x = Math.max(46, Math.min(W-46, P[jx].x));
+      P[jx].y = Math.max(34, Math.min(H-34, P[jx].y));
+    }
+  }
+
+  const V = NETVARS[NETVAR], gv = V.get;
+  const vals = N.map(gv), mx = Math.max(...vals), mn = Math.min(...vals);
+  const rad = n => (V.scale === 'lin')
+    ? 5 + 17 * (mx > mn ? (gv(n) - mn) / (mx - mn) : 0.5)
+    : 5 + 17 * (Math.log1p(gv(n)) / Math.log1p(Math.max(1, mx)));
+  if (NETLAYOUT === 'time'){ TL = timeLayout(N, W, H, rad); TL.P.forEach((p,i) => P[i] = p); }
+  const fillOf = n => NETCOLOR === 'origin' ? (ORIGIN[n.origin]||ORIGIN.national).col
+                                            : (BKCOL[n.bk]||'var(--dim)');
+  // Time axis, shaded windows and the baseline line, drawn under everything.
+  let axis = '';
+  if (TL){
+    const span = TL.y1 - TL.y0, step = span > 45 ? 10 : 5;
+    for (let yr = Math.ceil(TL.y0/step)*step; yr <= TL.y1; yr += step){
+      const xx = TL.X(yr).toFixed(1);
+      axis += `<line x1="${xx}" y1="18" x2="${xx}" y2="${H-22}" stroke="var(--line)" stroke-width=".6"/>
+        <text x="${xx}" y="${H-8}" text-anchor="middle" font-size="9" fill="var(--dim)">${yr}</text>`;
+    }
+    // Windows: a faint full-height tint plus a labelled strip, EU-leverage at the
+    // top and crisis at the bottom, because the 2014 pair overlaps in time.
+    (g.windows||[]).forEach(w => {
+      const a = TL.X(yearFrac(w.from)), b = TL.X(Math.min(yearFrac(w.to), TL.y1));
+      const eu = w.kind === 'eu', col = eu ? 'var(--accent)' : 'var(--ct)';
+      const sy = eu ? 18 : H - 30;
+      axis += `<rect x="${a.toFixed(1)}" y="18" width="${Math.max(1,b-a).toFixed(1)}" height="${H-40}"
+          fill="${col}" opacity=".05"/>
+        <rect x="${a.toFixed(1)}" y="${sy}" width="${Math.max(1,b-a).toFixed(1)}" height="6" fill="${col}" opacity=".55">
+          <title>${esc(w.label)} window: ${esc(w.from)} to ${esc(w.to)}</title></rect>
+        <text x="${(a+2).toFixed(1)}" y="${eu ? 34 : H-34}" font-size="9" fill="${col}">${esc(w.label)}</text>`;
+    });
+    if (g.baseline_date){
+      const bx = TL.X(yearFrac(g.baseline_date)).toFixed(1);
+      axis += `<line x1="${bx}" y1="18" x2="${bx}" y2="${H-22}" stroke="#d9822b" stroke-width="1.4"
+        stroke-dasharray="5 4"/><text x="${(+bx-4).toFixed(1)}" y="${H/2-6}" text-anchor="end"
+        font-size="9" fill="#d9822b">baseline 21 Feb 2005</text>`;
+    }
+    axis += `<line x1="${TL.L}" y1="${H/2}" x2="${TL.R}" y2="${H/2}" stroke="var(--line)" stroke-dasharray="2 4"/>
+      <text x="${TL.R}" y="${H/2-6}" text-anchor="end" font-size="10" fill="var(--dim)">↑ laws this one cites or amends</text>
+      <text x="${TL.R}" y="${H/2+14}" text-anchor="end" font-size="10" fill="var(--dim)">↓ laws that cite or amend this one</text>`;
+    if (TL.undated) axis += `<text x="${TL.colX.undated}" y="${H-8}" text-anchor="middle" font-size="9" fill="var(--dim)">no date</text>`;
+    if (TL.older) axis += `<text x="${TL.colX.older}" y="${H-8}" text-anchor="middle" font-size="9" fill="var(--dim)">before ${TL.CUT}</text>`;
+    if (TL.undated || TL.older) axis += `<line x1="${TL.L-14}" y1="18" x2="${TL.L-14}" y2="${H-22}"
+      stroke="var(--dim)" stroke-width=".6" stroke-dasharray="2 3"/>`;
+  }
+
+
+  // The line stops at the target's RIM, not its centre, or the arrowhead is
+  // buried under the circle and every edge reads as undirected.
+  const edges = E.map(e => {
+    const am = e.kind === 'amends';
+    const a = P[e.s], b = P[e.t];
+    let dx = b.x-a.x, dy = b.y-a.y; const l = Math.hypot(dx,dy)||1; dx/=l; dy/=l;
+    const r0 = rad(N[e.s]) + 2, r1 = rad(N[e.t]) + 7;
+    if (l <= r0 + r1 + 4) return '';
+    return `<line x1="${(a.x+dx*r0).toFixed(1)}" y1="${(a.y+dy*r0).toFixed(1)}"
+      x2="${(b.x-dx*r1).toFixed(1)}" y2="${(b.y-dy*r1).toFixed(1)}"
+      stroke="${am?'var(--ok)':'var(--dim)'}"
+      stroke-width="${am?'2.2':Math.min(3,.6+(e.n||1)*.35).toFixed(2)}"
+      ${am?'':'opacity=".45"'} marker-end="url(#${am?'ah-am':'ah-c'})"><title>${
+      esc(N[e.s].id)} ${am?'AMENDS':'cites'} ${esc(N[e.t].id)}</title></line>`;
+  }).join('');
+  const defs = `<defs>
+    <marker id="ah-c" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6"
+      orient="auto"><path d="M0,1 L7,4 L0,7 z" fill="var(--line)"/></marker>
+    <marker id="ah-am" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5"
+      orient="auto"><path d="M0,1 L7,4 L0,7 z" fill="var(--ok)"/></marker>
+  </defs>`;
+  const nodes = N.map((n,i) => `<g transform="translate(${P[i].x.toFixed(1)},${P[i].y.toFixed(1)})">
+      <circle r="${rad(n).toFixed(1)}" fill="${fillOf(n)}"
+        fill-opacity="${i?0.8:1}" stroke="${n.ct?'var(--ct)':(fillOf(n)==='none'?'var(--dim)':'var(--line)')}"
+        stroke-dasharray="${fillOf(n)==='none'?'3 2':''}"
+        stroke-width="${i===0?3:(n.ct?2:1)}"/>
+      <title>${esc(n.id)} — ${esc((n.title||'').slice(0,90))}
+${esc(n.date||'no date')} · ${esc((ORIGIN[n.origin]||{}).label||'')}
+${V.label}: ${gv(n).toLocaleString()} · B&amp;K ${esc(n.bk||'—')} · ${
+        n.ct?'CT-relevant':'not CT'}</title>
+      </g>
+      <text x="${P[i].x.toFixed(1)}" y="${(P[i].y+rad(n)+11).toFixed(1)}" text-anchor="middle"
+        font-size="9" fill="var(--dim)" pointer-events="none">${
+        esc(String(n.id).split(' ')[0].slice(0,14))}</text>`).join('');
+
+  const nAm = E.filter(e=>e.kind==='amends').length;
+  $('#net').innerHTML =
+    `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">
+       <button aria-pressed="${NETLAYOUT==='time'}" onclick="setNetLayout('time')">Timeline</button>
+       <button aria-pressed="${NETLAYOUT==='force'}" onclick="setNetLayout('force')">Network</button>
+       <span style="width:12px"></span>
+       <button aria-pressed="${NETCOLOR==='origin'}" onclick="setNetColor('origin')">Colour: origin</button>
+       <button aria-pressed="${NETCOLOR==='bk'}" onclick="setNetColor('bk')">Colour: citation role</button>
+     </div>
+     <div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img"
+       aria-label="Directed network of ${N.length} legal documents">${defs}${axis}${edges}${nodes}</svg></div>
+     <div class="lg">
+       ${NETCOLOR === 'origin'
+         ? Object.entries(ORIGIN).filter(([k]) => N.some(n => n.origin === k)).map(([k,v]) =>
+             `<span><i style="${v.col==='none'?'border:1px dashed var(--dim);background:transparent':'background:'+v.col}"></i>${v.label}</span>`).join('')
+         : Object.entries(BKCOL).map(([k,v])=>`<span><i style="background:${v}"></i>${k}</span>`).join('')}
+       <span><i style="background:var(--ok)"></i>amends →</span>
+       <span><i style="background:transparent;border:2px solid var(--ct)"></i>CT-relevant</span>
+     </div>
+     <div id="relied"></div>
+     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:14px">
+       ${Object.entries(NETVARS).map(([k,v])=>`<button onclick="setNetVar('${k}')"
+          aria-pressed="${NETVAR===k}">${v.label}</button>`).join('')}
+     </div>
+     <div class="note">${V.note}</div>
+     <div class="note"><b>${N.length}</b> documents · <b>${E.length}</b> directed edges, of which
+       <b>${nAm}</b> are amendments · top 18 citations in each direction.
+       ${TL ? 'x = enactment date; laws this one cites or amends sit above the centre line, laws that cite or amend it below. Shaded: EU-leverage windows (top strip) and crisis windows (bottom strip).' : ''}
+       ${NETCOLOR==='origin' ? (g.baseline_date
+         ? 'Colour = origin, from the study\'s own classification. EU-oriented coding covers acts linked to the counterterrorism set only, so other post-2005 law may be unclassified.'
+         : 'Colour = origin. There is no baseline date or EU-orientation coding for this country yet, so only European instruments and recorded transpositions of EU acts are marked.') : ''}</div>`;
+  drawRelied(N[0], g, TL, W);
+}
+
+
+const JNAME = {UA:'Ukraine', HU:'Hungary', BG:'Bulgaria', GE:'Georgia'};
+const SRC = {UA:'zakon.rada.gov.ua', HU:'njt.hu', BG:'dv.parliament.bg / lex.bg', GE:'matsne.gov.ge'};
+let META = null, LAWS = [], BYID = {}, TEXT = {}, SCOPE = 'text', JUR = 'all', CTONLY = false;
+let LAST = [], CURLAW = null, LAWTAB = 'prov';
+
+const norm = s => String(s||'').toLowerCase();
+function terms(q){
+  return norm(q).split(/\s+/).filter(Boolean).map(t => {
+    if (/\d/.test(t)) return {raw:t, s:t, exact:true};
+    const s = t.length > 5 ? t.slice(0, -2) : t;          // same rule as the live dashboard
+    return {raw:t, s, exact:false};
+  });
+}
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+async function loadText(j){
+  if (TEXT[j]) return TEXT[j];
+  const files = (META.text_files || {})[j] || [];
+  TEXT[j] = Promise.all(files.map(f => fetch('data/' + f).then(r => r.json())))
+              .then(parts => Object.assign({}, ...parts));
+  return TEXT[j];
+}
+
+async function search(){
+  const q = $('#q').value.trim(), T = terms(q);
+  if (!T.length){ $('#results').innerHTML = '<div class="empty">Type a word or an identifier.</div>'; $('#count').textContent=''; return; }
+  const pool = LAWS.filter(l => (JUR === 'all' || l.j === JUR) && (!CTONLY || l.ct.length));
+  const hit = [];
+  const needText = SCOPE === 'text';
+  if (needText){
+    $('#count').textContent = 'Loading provision text…';
+    await Promise.all([...new Set(pool.map(l => l.j))].map(loadText));
+  }
+  for (const l of pool){
+    const hay = norm(l.t + ' ' + l.id);
+    const inTitle = T.every(t => hay.includes(t.s));
+    let n = 0;
+    if (needText){
+      const ps = (await TEXT[l.j])[l.id] || [];
+      for (const p of ps){ const tx = norm(p[1]); if (T.every(t => tx.includes(t.s))) n++; }
+    }
+    if (inTitle || n) hit.push({l, inTitle, n});
+  }
+  hit.sort((a,b) => (b.inTitle - a.inTitle) || (b.n - a.n) || (a.l.t.length - b.l.t.length));
+  LAST = hit;
+  const nt = hit.filter(h => h.inTitle).length, nx = hit.filter(h => h.n).length;
+  $('#count').textContent = `${hit.length.toLocaleString()} laws · ${nt.toLocaleString()} by title · ${nx.toLocaleString()} by provision text`;
+  $('#results').innerHTML = hit.length ? hit.slice(0, 300).map((h,k) => `
+    <div class="item${CURLAW && CURLAW.id===h.l.id?' on':''}" onclick="openLaw('${h.l.id.replace(/'/g,"\\'")}')">
+      <div class="t"><span class="flag">${h.l.j}</span>${esc(h.l.t.slice(0,170))}</div>
+      <div class="meta">${esc(h.l.id.split(' ')[0])} · ${esc(h.l.d||'no date')}${
+        h.inTitle?'<span class="tag">title</span>':''}${h.n?`<span class="tag">${h.n} provision${h.n>1?'s':''}</span>`:''}${
+        h.l.ct.length?'<span class="tag ct">CT-flagged</span>':''}${h.l.core?'<span class="tag ct">core law</span>':''}</div>
+    </div>`).join('') + (hit.length > 300 ? `<div class="note">Showing the first 300.</div>` : '')
+    : '<div class="empty">No matches in this slice.</div>';
+}
+
+function hl(text, T){
+  let h = esc(text);
+  for (const t of T){ if (!t.s) continue;
+    h = h.replace(new RegExp(reEsc(esc(t.s)), 'gi'), m => '<mark>' + m + '</mark>'); }
+  return h;
+}
+
+async function openLaw(id){
+  const l = BYID[id]; if (!l) return; CURLAW = l;
+  document.querySelectorAll('.item').forEach(e => e.classList.toggle('on', e.getAttribute('onclick').includes("'" + id + "'")));
+  const ct = l.ct.length ? l.ct.map(c => `<span class="tag ct">${c}</span>`).join('') : '';
+  $('#law').innerHTML = `
+    <h2><span class="flag">${l.j}</span>${esc(l.t)}</h2>
+    <div class="meta">${[l.id, l.d||'no date', l.ty, l.st].filter(Boolean).map(esc).join(' · ')}
+      ${l.u?` · <a href="${esc(l.u)}" target="_blank" rel="noopener">${SRC[l.j]} ↗</a>`:''}</div>
+    <div class="meta" style="margin-top:4px">${ct}${l.core?'<span class="tag ct">core counterterrorism law</span>':''}
+      <span class="tag">${esc((ORIGIN[l.o]||{}).label||'')}</span></div>
+    <div class="stats">
+      <div class="stat"><b>${(l.ns||0).toLocaleString()}</b><span>provisions in the corpus</span></div>
+      <div class="stat"><b>${(l.in||0).toLocaleString()}</b><span>laws cite it</span></div>
+      <div class="stat"><b>${(l.out||0).toLocaleString()}</b><span>laws it cites</span></div>
+      ${l.mo!=null?`<div class="stat"><b>${l.mo.toFixed(3)}</b><span>CT similarity, openai (chunk mean)</span></div>`:''}
+      ${l.mb!=null?`<div class="stat"><b>${l.mb.toFixed(3)}</b><span>CT similarity, bge (chunk mean)</span></div>`:''}
+    </div>
+    <div class="tabs">
+      <button id="t-prov" onclick="lawTab('prov')">Provisions</button>
+      <button id="t-net" onclick="lawTab('net')">Citations and amendments</button>
+    </div>
+    <div id="lawbody"></div>`;
+  lawTab(LAWTAB);
+}
+
+async function lawTab(t){
+  LAWTAB = t; const l = CURLAW; if (!l) return;
+  $('#t-prov').setAttribute('aria-pressed', t==='prov'); $('#t-net').setAttribute('aria-pressed', t==='net');
+  const box = $('#lawbody');
+  if (t === 'net'){
+    box.innerHTML = '<div id="net"></div>';
+    drawGraph(graphFor(l));
+    return;
+  }
+  box.innerHTML = '<div class="empty">Loading…</div>';
+  const ps = (await loadText(l.j))[l.id] || [];
+  const T = terms($('#q').value);
+  const matching = T.length ? ps.filter(p => T.every(tt => norm(p[1]).includes(tt.s))) : [];
+  const show = matching.length ? matching : ps;
+  const head = l.full
+    ? `The full text of this law is included (${ps.length} provisions).`
+    : `The demo holds only the passages around mentions of terrorism or extremism, from ${ps.length} provision${ps.length===1?'':'s'} of this law${
+        l.u?`; the full text is at <a href="${esc(l.u)}" target="_blank" rel="noopener">${SRC[l.j]} ↗</a>`:''}.`;
+  box.innerHTML = `<div class="note">${head} ${matching.length ? `Showing the <b>${matching.length}</b> that match your search.` : ''}</div>` +
+    (show.length ? show.map(p => `<div class="prov"><div class="meta">${esc(p[0]||'')}${
+        !l.full && p[2] > p[1].length ? ` · excerpt from a ${p[2].toLocaleString()}-character provision` : ''}</div>
+        <pre>${hl(p[1], T)}</pre></div>`).join('')
+      : '<div class="empty">This law is in the slice through its title or its counterterrorism flag; none of its provisions mention terrorism or extremism, so no text is included.</div>');
+}
+
+// Build the timeline payload the network demo's renderer expects.
+function graphFor(l){
+  const ua = l.j === 'UA';
+  const centre = {id:l.id, title:l.t, date:l.d, origin:l.o, indeg:l.in, outdeg:l.out,
+                  ct:l.ct.length>0, n_sections:l.ns, dir:'self'};
+  const nodes = [centre], seen = new Set([l.id]), edges = [];
+  for (const [id, dir, w] of l.nb){
+    const n = META.nodes[id] || {t:id};
+    if (!seen.has(id)){ seen.add(id);
+      nodes.push({id, title:n.t, date:n.d, origin:n.o, indeg:n.in||0, outdeg:0, ct:n.ct, n_sections:0, dir}); }
+    if (dir === 'out') edges.push({a:l.id, b:id, kind:'cites', n:w||1});
+    if (dir === 'in') edges.push({a:id, b:l.id, kind:'cites', n:w||1});
+    if (dir === 'amends') edges.push({a:l.id, b:id, kind:'amends', n:1});
+    if (dir === 'amended_by') edges.push({a:id, b:l.id, kind:'amends', n:1});
+  }
+  return {juris:l.j, nodes, edges, windows: ua ? META.windows : [], baseline_date: ua ? META.baseline_date : null,
+          relied:{own:l.rel||{}, band:{}, n_comparison:0}};
+}
+
+function setJur(j){ JUR = j; renderJur(); search(); }
+function renderJur(){
+  const js = ['all','UA','HU','BG','GE'];
+  $('#juris').innerHTML = js.map(j => `<button aria-pressed="${JUR===j}" onclick="setJur('${j}')">${
+    j==='all'?'All':j} <span class="meta">${(j==='all'?LAWS.length:LAWS.filter(l=>l.j===j).length).toLocaleString()}</span></button>`).join('');
+}
+
+(async () => {
+  META = await (await fetch('data/meta.json')).json();
+  LAWS = META.laws; LAWS.forEach(l => BYID[l.id] = l);
+  $('#maxsec').textContent = META.max_sec.toLocaleString();
+  $('#slice').textContent = `This slice holds ${LAWS.length.toLocaleString()} laws.`;
+  renderJur();
+  document.querySelectorAll('[data-scope]').forEach(b => b.onclick = () => {
+    SCOPE = b.dataset.scope; document.querySelectorAll('[data-scope]').forEach(x => x.setAttribute('aria-pressed', x===b)); search(); });
+  $('#ctonly').onclick = () => { CTONLY = !CTONLY; $('#ctonly').setAttribute('aria-pressed', CTONLY); search(); };
+  let tmr; $('#q').addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(search, 300); });
+  $('#cores').innerHTML = Object.entries(META.core).map(([j,id]) => BYID[id] ?
+    `<button onclick="openLaw('${id}')"><span class="flag">${j}</span>${esc(BYID[id].t.slice(0,48))}</button>` : '').join('');
+  $('#results').innerHTML = '<div class="empty">Type a word or an identifier.</div>';
+})();
+</script>
+</body>
+</html>
